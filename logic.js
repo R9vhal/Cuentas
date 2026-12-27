@@ -182,6 +182,8 @@ function parse(buf, XLSX) {
   for (const t of l) { const k = t.d + '|' + t.a.toFixed(2) + '|' + norm(t.c).replace(/ /g, ''); occ[k] = (occ[k] || 0) + 1; t.id = hash(k + '|' + occ[k]); t.o = ord[t.d] = (ord[t.d] || 0) + 1; }
   return { list: l, fmt, bad: res.bad, check: S ? Math.max(up, dn) === l.length - 1 : null };
 }
+/* Dos formatos del mismo banco comparten alguna palabra del concepto; dos bancos distintos, no. */
+const alike = (a, b) => { const w = norm(clean(b)); return norm(clean(a)).trim().split(' ').some(x => x.length > 3 && /[A-Z]/.test(x) && w.includes(' ' + x + ' ')); };
 /* Añade solo lo nuevo. Entiende el mismo movimiento aunque venga de otro formato. */
 function addTx(state, parsed, now) {
   const ids = new Set(parsed.list.map(t => t.id)); const cross = {};
@@ -189,7 +191,7 @@ function addTx(state, parsed, now) {
   const added = []; let dup = 0;
   for (const t of parsed.list) {
     const e = state.tx[t.id]; if (e && e.del !== 2) { dup++; if (e.s == null && t.s != null) { e.s = t.s; e.o = t.o; e.u = now; } continue; }
-    const c = cross[t.d + '|' + t.a]; if (!e && c && c.length) { const x = c.shift(); dup++; if (x.s == null && t.s != null) { x.s = t.s; x.o = t.o; x.u = now; } continue; }
+    const c = cross[t.d + '|' + t.a], i = !e && c ? c.findIndex(x => alike(x.c, t.c)) : -1; if (i >= 0) { const x = c.splice(i, 1)[0]; dup++; if (x.s == null && t.s != null) { x.s = t.s; x.o = t.o; x.u = now; } continue; }
     const n = { id: t.id, d: t.d, c: t.c, a: t.a, o: t.o, f: parsed.fmt, u: now }; if (t.s != null) n.s = t.s;
     state.tx[t.id] = n; added.push(t.id);
   }
