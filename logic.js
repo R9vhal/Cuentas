@@ -64,10 +64,15 @@ function merchant(c) {
   let t = clean(c); const person = /^(BIZUM|TRANSF|TRASPASO)/i.test(t);
   if (!person) { const i = t.search(/\s?-\s?|\s{2,}|,|(?<=\w)\*\s/); if (i > 3) t = t.slice(0, i); }
   const w = norm(t).trim().split(' '); const out = [];
-  for (const x of w) { if (/\d{3,}/.test(x) || (/^\d+$/.test(x) && out.length)) { if (out.length) break; else continue; } out.push(x); if (out.length >= (person ? 6 : 3)) break; }
+  for (const x of w) { if (/\d{3,}/.test(x) || /^\d+$/.test(x)) { if (out.length) break; else continue; } out.push(x); if (out.length >= (person ? 6 : 3)) break; }
   while (out.length > 1 && /^(DE|DEL|LA|EL|EN|A|DA)$/.test(out[out.length - 1])) out.pop();
   return out.join(' ') || norm(t).trim();
 }
+/* Un número suelto o una población no identifican a un comercio: no pueden convertirse en regla. */
+const PLACES = new Set('BARCELONA,MADRID,VALENCIA,SEVILLA,TARRAGONA,GIRONA,LLEIDA,CORBERA,CASTELLDEFELS,GAVA,MARTORELL,SITGES,VILADECANS,SABADELL,TERRASSA,BADALONA,HOSPITALET,CORNELLA,MOLINS,VALLIRANA,CERVELLO,VILAFRANCA,ESPARREGUERA,ABRERA,LUXEMBOURG,LUXEMBURGO,AMSTERDAM,DUBLIN,LONDON,PARIS,BERLIN,ESPANA,SPAIN,ES,ESP,SANT,SANTA,DE,DEL,LA,EL,L,LL,LLOBREGAT,REI,BOI,ANDREU,FELIU,VICENC'.split(','));
+const weak = k => { const w = norm(k).trim().split(' '); return !w.some(x => /[A-Z]{2}/.test(x) && !PLACES.has(x)); };
+/* Demasiado amplia: también aparece en conceptos de otros comercios. */
+const broad = (k, all) => weak(k) || all.some(t => hit(t._n || (t._n = norm(t.c)), k) && !(' ' + merchant(t.c) + ' ').startsWith(' ' + k + ' '));
 function classify(t, rules) {
   if (t.cat && t.cat !== 'sin') return t.cat;
   const n = t._n || (t._n = norm(t.c));
@@ -77,7 +82,7 @@ function classify(t, rules) {
   return 'sin';
 }
 /* Reglas del usuario: antes las que fijan importe, luego las más concretas. */
-const sortRules = o => Object.values(o).filter(r => !r.del).map(r => ({ ...r, p: r.p ? norm(r.p.replace('*', '')).trim() + (r.p.endsWith('*') ? '*' : '') : '' }))
+const sortRules = o => Object.values(o).filter(r => !r.del && (!r.p || /[a-z]/i.test(r.p))).map(r => ({ ...r, p: r.p ? norm(r.p.replace('*', '')).trim() + (r.p.endsWith('*') ? '*' : '') : '' }))
   .sort((a, b) => (b.amt != null) - (a.amt != null) || b.p.length - a.p.length);
 
 function num(v) {
@@ -215,6 +220,6 @@ function months(state) {
   all.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (b.o || 0) - (a.o || 0));
   return { M, all, cats, rules };
 }
-const L = { GROUPS, SPEND, CATS, KEYS, norm, hit, clean, merchant, classify, sortRules, num, date, hash, parse, addTx, empty, merge, dump, months };
+const L = { GROUPS, SPEND, CATS, KEYS, norm, hit, clean, merchant, weak, broad, classify, sortRules, num, date, hash, parse, addTx, empty, merge, dump, months };
 if (typeof module !== 'undefined') module.exports = L; else root.L = L;
 })(typeof self !== 'undefined' ? self : this);
