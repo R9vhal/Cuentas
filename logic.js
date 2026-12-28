@@ -76,6 +76,11 @@ const broad = (k, all) => weak(k) || all.some(t => hit(t._n || (t._n = norm(t.c)
 function classify(t, rules) {
   if (t.cat && t.cat !== 'sin') return t.cat;
   const n = t._n || (t._n = norm(t.c));
+  if (/ TRANSF/.test(n)) {
+    if (/OPEN.*BANK/.test(n)) return 'suministros';
+    if (/TRADE.*REPUBLIC/.test(n)) return 'emergencia';
+    if (/MY.*INVESTOR/.test(n)) return 'indexado';
+  }
   for (const r of rules) if ((r.amt == null || sameAmt(r.amt, t.a)) && (!r.s || (r.s === '+') === (t.a > 0)) && (!r.p || hit(n, r.p)) && (r.p || r.amt != null)) return r.cat;
   if (t.cat) return t.cat;
   for (const r of RULES0) if ((!r.s || (r.s === '+') === (t.a > 0)) && hit(n, r.p)) return r.cat;
